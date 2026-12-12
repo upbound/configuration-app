@@ -32,12 +32,12 @@ spec:
                     items:
                       type: string
                       enum:
-                        - "*"
-                        - Create
-                        - Observe
-                        - Update
-                        - Delete
-                        - LateInitialize
+                      - "*"
+                      - Create
+                      - Observe
+                      - Update
+                      - Delete
+                      - LateInitialize
                       default: "*"
                   providerConfigName:
                     description: Crossplane ProviderConfig to use for provisioning this resources
@@ -79,7 +79,7 @@ spec:
                       name:
                         type: string
                     required:
-                      - namespace
-                      - name
+                    - namespace
+                    - name
                 required:
-                  - providerConfigName
+                - providerConfigName
