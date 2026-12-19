@@ -22,6 +22,10 @@ In this specific configuration, the API contains:
 - Alternatively, install the Configuration from the [Upbound Marketplace](https://marketplace.upbound.io/configurations/upbound/configuration-app)
 - Check [examples](/examples/) for example XR(Composite Resource)
 
+## Deletion ordering
+
+The chart's `LoadBalancer` Service (and its Ingress, if enabled) owns a cloud load balancer that its controller deletes behind a finalizer. Label the App `platform.upbound.io/deletion-ordering: enabled` to have deleting the App wait until they are gone: the composition then adds an observe-only `Object` per object, through the cluster's kubernetes `ProviderConfig` (same name as `providerConfigName`; [configuration-aws-eks](https://github.com/upbound/configuration-aws-eks) creates both and keeps the cluster until they're unused).
+
 ## Testing
 
 The configuration can be tested using:
