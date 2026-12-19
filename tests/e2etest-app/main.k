@@ -123,7 +123,23 @@ _items = [
                     }
                     spec = {
                         package = "xpkg.upbound.io/upbound/configuration-aws-database:v2.0.0"
+                        # v2.0.0 pins configuration-aws-network v2.0.0 and configuration-aws-eks
+                        # v2.3.0 pins v2.2.0, which can't both resolve: install its other
+                        # dependencies below until a release with network v2.2.0.
+                        skipDependencyResolution = True
                     }
+                }
+                {
+                    apiVersion: "pkg.crossplane.io/v1"
+                    kind: "Provider"
+                    metadata.name: "upbound-provider-aws-rds"
+                    spec.package: "xpkg.upbound.io/upbound/provider-aws-rds:v2.10.0"
+                }
+                {
+                    apiVersion: "pkg.crossplane.io/v1"
+                    kind: "Function"
+                    metadata.name: "upbound-configuration-aws-databasesqlinstance"
+                    spec.package: "xpkg.upbound.io/upbound/configuration-aws-database_sqlinstance:v2.0.0"
                 }
                 {
                     apiVersion: "pkg.crossplane.io/v1"
