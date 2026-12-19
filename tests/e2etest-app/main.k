@@ -6,7 +6,7 @@ _items = [
         metadata.name: "app"
         spec= {
             crossplane = {
-                version = "2.0.2-up.5"
+                version = "2.5.0-up.1"
                 autoUpgrade.channel = "None"
             }
             defaultConditions: ["Ready"]
@@ -15,6 +15,8 @@ _items = [
                     metadata = {
                         name = "configuration-app"
                         namespace = "default"
+                        # Composes the teardown gate on the Ingress.
+                        labels = {"platform.upbound.io/deletion-ordering" = "enabled"}
                     }
                     spec = {
                         parameters = {
@@ -23,6 +25,14 @@ _items = [
                                     name = "ghost"
                                     repo = "oci://registry-1.docker.io/bitnamicharts"
                                     version = "25.0.4"
+                                }
+                                # No cloud load balancer: the in-tree controller's Classic
+                                # ELB leaves its security group behind when the ELB takes
+                                # more than a few seconds to release it. The Ingress has no
+                                # controller here; it only exercises the gate.
+                                values = {
+                                    service.type = "ClusterIP"
+                                    ingress.enabled = True
                                 }
                                 wait = False
                             }
@@ -100,7 +110,7 @@ _items = [
                         name = "configuration-aws-eks"
                     }
                     spec = {
-                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.0.0"
+                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.3.0"
                     }
                 }
                 {
@@ -110,7 +120,7 @@ _items = [
                         name = "configuration-aws-network"
                     }
                     spec = {
-                        package = "xpkg.upbound.io/upbound/configuration-aws-network:v2.0.0"
+                        package = "xpkg.upbound.io/upbound/configuration-aws-network:v2.2.0"
                     }
                 }
                 {
@@ -121,13 +131,29 @@ _items = [
                     }
                     spec = {
                         package = "xpkg.upbound.io/upbound/configuration-aws-database:v2.0.0"
+                        # v2.0.0 pins configuration-aws-network v2.0.0 and configuration-aws-eks
+                        # v2.3.0 pins v2.2.0, which can't both resolve: install its other
+                        # dependencies below until a release with network v2.2.0.
+                        skipDependencyResolution = True
                     }
                 }
                 {
                     apiVersion: "pkg.crossplane.io/v1"
                     kind: "Provider"
+                    metadata.name: "upbound-provider-aws-rds"
+                    spec.package: "xpkg.upbound.io/upbound/provider-aws-rds:v2.10.0"
+                }
+                {
+                    apiVersion: "pkg.crossplane.io/v1"
+                    kind: "Function"
+                    metadata.name: "upbound-configuration-aws-databasesqlinstance"
+                    spec.package: "xpkg.upbound.io/upbound/configuration-aws-database_sqlinstance:v2.0.0"
+                }
+                {
+                    apiVersion: "pkg.crossplane.io/v1"
+                    kind: "Provider"
                     metadata.name: "upbound-provider-family-aws"
-                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.3.0"
+                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.10.0"
                 }
             ]
             extraResources: [
