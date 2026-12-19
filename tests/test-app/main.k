@@ -145,4 +145,147 @@ _items = [
         }
     }
 ]
+
+# Teardown gate: once the Release is observed, an observe-only Object on the
+# chart's Ingress (fullname, e.g. <release>-<chart>) waits for its load balancer.
+_xr = lambda name: str, labels: {str:str}, policies: [str], values: {str:any} -> any {
+    platformv1alpha1.App{
+        metadata = {
+            name = name
+            namespace = "default"
+            labels = labels
+        }
+        spec.parameters = {
+            managementPolicies = policies
+            helm = {
+                chart = {
+                    name = "ghost"
+                    repo = "oci://registry-1.docker.io/bitnamicharts"
+                }
+                values = values
+                wait = False
+            }
+            passwordSecretRef = {
+                name = "{}-mariadb".format(name)
+                namespace = "default"
+            }
+            providerConfigName = "uptest"
+        }
+    }
+}
+_observedRelease = lambda name: str -> any {
+    helmv1beta1.Release{
+        metadata = {
+            name = name
+            namespace = "default"
+            annotations = {
+                "crossplane.io/composition-resource-name" = "helmRelease"
+                "crossplane.io/external-name" = name
+            }
+        }
+        spec.forProvider.chart.name = "ghost"
+    }
+}
+# Parameters aren't named like the keys: KCL would put their values in those keys.
+_gate = lambda policies: [str], ingressName: str -> any {
+    {
+        apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+        kind = "Object"
+        metadata.annotations = {"crossplane.io/composition-resource-name" = "ingressGate"}
+        spec = {
+            managementPolicies = policies
+            forProvider.manifest = {
+                apiVersion = "networking.k8s.io/v1"
+                kind = "Ingress"
+                metadata = {
+                    name = ingressName
+                    namespace = "ghost"
+                }
+            }
+            providerConfigRef = {
+                kind = "ProviderConfig"
+                name = "uptest"
+            }
+        }
+    }
+}
+_spec = {
+    compositionPath: "apis/apps/composition.yaml"
+    xrdPath: "apis/apps/definition.yaml"
+    timeoutSeconds: 60
+    validate: False
+}
+
+_items += [
+    metav1alpha1.CompositionTest{
+        metadata.name: "app-teardown-gate"
+        spec= _spec | {
+            xr = _xr("configuration-app", {"platform.upbound.io/deletion-ordering" = "enabled"}, ["*"], {ingress.enabled = True})
+            observedResources: [_observedRelease("configuration-app-6bcc0e315135")]
+            assertResources: [
+                _gate(["Observe", "Delete"], "configuration-app-6bcc0e315135-ghost")
+            ]
+        }
+    }
+    # A release name that contains the chart name (fullname = release name), the
+    # gate observed: the Release outlives it. The gate stays without the label
+    # (dropping it would delete the Ingress), and is observe-only for an XR that
+    # may not delete. The App's service values win over the LoadBalancer default.
+    metav1alpha1.CompositionTest{
+        metadata.name: "app-teardown-gate-kept"
+        spec= _spec | {
+            xr = _xr("blog-ghost", {}, ["Create", "Observe", "Update", "LateInitialize"], {
+                ingress.enabled = True
+                service = {
+                    type = "ClusterIP"
+                    annotations = {"example.com/a" = "b"}
+                }
+            })
+            observedResources: [
+                _observedRelease("blog-ghost-3e6b06a0b502")
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "blog-ghost-6f5e4d3c2b1a"
+                        namespace = "default"
+                        annotations = {"crossplane.io/composition-resource-name" = "ingressGate"}
+                    }
+                    spec.forProvider.manifest = {}
+                }
+            ]
+            assertResources: [
+                _gate(["Observe"], "blog-ghost-3e6b06a0b502")
+                {
+                    apiVersion = "protection.crossplane.io/v1beta1"
+                    kind = "Usage"
+                    metadata.annotations = {"crossplane.io/composition-resource-name" = "usageReleaseByIngressGate"}
+                    spec = {
+                        replayDeletion = True
+                        reason = "The Release must outlive its Ingress until the load balancer is deleted"
+                        "of" = {
+                            apiVersion = "helm.m.crossplane.io/v1beta1"
+                            kind = "Release"
+                            resourceRef.name = "blog-ghost-3e6b06a0b502"
+                        }
+                        "by" = {
+                            apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                            kind = "Object"
+                            resourceRef.name = "blog-ghost-6f5e4d3c2b1a"
+                        }
+                    }
+                }
+                {
+                    apiVersion = "helm.m.crossplane.io/v1beta1"
+                    kind = "Release"
+                    metadata.annotations = {"crossplane.io/composition-resource-name" = "helmRelease"}
+                    spec.forProvider.values.service = {
+                        type = "ClusterIP"
+                        annotations = {"example.com/a" = "b"}
+                    }
+                }
+            ]
+        }
+    }
+]
 items= _items
