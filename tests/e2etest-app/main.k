@@ -15,7 +15,7 @@ _items = [
                     metadata = {
                         name = "configuration-app"
                         namespace = "default"
-                        # Composes the teardown gate (here on the Ingress).
+                        # Composes the teardown gate on the Ingress.
                         labels = {"platform.upbound.io/deletion-ordering" = "enabled"}
                     }
                     spec = {

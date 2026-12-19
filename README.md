@@ -24,7 +24,7 @@ In this specific configuration, the API contains:
 
 ## Deletion ordering
 
-The chart's `LoadBalancer` Service (and its Ingress, if enabled) owns a cloud load balancer that its controller deletes behind a finalizer. Label the App `platform.upbound.io/deletion-ordering: enabled` to have deleting the App wait until they are gone: the composition then adds an observe-only `Object` per object, through the cluster's kubernetes `ProviderConfig` (same name as `providerConfigName`; [configuration-aws-eks](https://github.com/upbound/configuration-aws-eks) creates both and keeps the cluster until they're unused).
+An Ingress (if enabled) owns a cloud load balancer that its controller, e.g. the AWS Load Balancer Controller, deletes behind a finalizer. Label the App `platform.upbound.io/deletion-ordering: enabled` to have deleting the App wait until the Ingress is gone, also with `helm.wait: false`. The composition then adds an observe-only `Object` on the Ingress, through the cluster's kubernetes `ProviderConfig` (same name as `providerConfigName`; [configuration-aws-eks](https://github.com/upbound/configuration-aws-eks) creates both and keeps the cluster until they're unused), and keeps the Release until it is gone.
 
 ## Testing
 
