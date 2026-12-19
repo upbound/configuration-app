@@ -15,7 +15,7 @@ _items = [
                     metadata = {
                         name = "configuration-app"
                         namespace = "default"
-                        # Composes the teardown gates on the Service (load balancer).
+                        # Composes the teardown gate (here on the Ingress).
                         labels = {"platform.upbound.io/deletion-ordering" = "enabled"}
                     }
                     spec = {
@@ -25,6 +25,14 @@ _items = [
                                     name = "ghost"
                                     repo = "oci://registry-1.docker.io/bitnamicharts"
                                     version = "25.0.4"
+                                }
+                                # No cloud load balancer: the in-tree controller's Classic
+                                # ELB leaves its security group behind when the ELB takes
+                                # more than a few seconds to release it. The Ingress has no
+                                # controller here; it only exercises the gate.
+                                values = {
+                                    service.type = "ClusterIP"
+                                    ingress.enabled = True
                                 }
                                 wait = False
                             }

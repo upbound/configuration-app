@@ -24,6 +24,7 @@ _defaults = {
 }
 
 _namespace = "ghost"
+_values = params.helm?.values or {}
 
 _items = [
     helmv1beta1.Release {
@@ -82,9 +83,8 @@ _items = [
                             tag = "12-debian-12-r51"
                         }
                     }
-                    service = {
-                        type = "LoadBalancer"
-                    }
+                    # A default: the App's own service values win.
+                    service = (_values?.service or {}) | {type = _values?.service?.type or "LoadBalancer"}
                     persistence = {
                         size = "10Gi"
                     }
@@ -120,7 +120,6 @@ _items = [
 # the load balancers. The Release outlives the gates, so whatever guards on the
 # Release (e.g. the AWS Load Balancer Controller) does too.
 _deletionOrdering = (oxr.metadata?.labels or {})?["platform.upbound.io/deletion-ordering"] == "enabled"
-_values = params.helm?.values or {}
 _releaseName = _ocds?["helmRelease"]?.Resource?.metadata?.annotations?["crossplane.io/external-name"]
 # The chart's resource name: fullname as in `helm create` / Bitnami common.names.fullname.
 _chartName = _values?.nameOverride or params.helm?.chart?.name or ""
@@ -129,10 +128,9 @@ _fullname = _fullname[:-1] if _fullname.endswith("-") else _fullname
 _policies = params.managementPolicies or ["*"]
 
 _gates = [
-    {name = "serviceGate", apiVersion = "v1", kind = "Service"}
-] + ([
-    {name = "ingressGate", apiVersion = "networking.k8s.io/v1", kind = "Ingress"}
-] if _values?.ingress?.enabled else [])
+    {name = "serviceGate", apiVersion = "v1", kind = "Service", wanted = (_values?.service?.type or "LoadBalancer") == "LoadBalancer"}
+    {name = "ingressGate", apiVersion = "networking.k8s.io/v1", kind = "Ingress", wanted = bool(_values?.ingress?.enabled)}
+]
 
 _gateItems = [
     k8sv1alpha1.Object {
@@ -159,7 +157,7 @@ _gateItems = [
         }
     }
     # Kept once created: dropping a gate would delete the live object.
-    for gate in _gates if _fullname and (_deletionOrdering or gate.name in _ocds)
+    for gate in _gates if _fullname and ((_deletionOrdering and gate.wanted) or gate.name in _ocds)
 ]
 
 # "of"/"by" quoted: KCL replaces an unquoted key with a variable of that name.

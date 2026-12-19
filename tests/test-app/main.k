@@ -235,8 +235,9 @@ _items += [
     }
     # Ingress enabled, a release name that contains the chart name (fullname =
     # release name), gates observed: the Release outlives both. Created gates
-    # stay without the label (dropping one would delete the object), and an XR
-    # that may not delete gets observe-only gates.
+    # stay without the label or a LoadBalancer (dropping one would delete the
+    # object), and an XR that may not delete gets observe-only gates. The App's
+    # service values win over the LoadBalancer default.
     metav1alpha1.CompositionTest{
         metadata.name: "app-teardown-gates-ingress"
         spec= {
@@ -252,7 +253,13 @@ _items += [
                             name = "ghost"
                             repo = "oci://registry-1.docker.io/bitnamicharts"
                         }
-                        values.ingress.enabled = True
+                        values = {
+                            ingress.enabled = True
+                            service = {
+                                type = "ClusterIP"
+                                annotations = {"example.com/a" = "b"}
+                            }
+                        }
                         wait = False
                     }
                     passwordSecretRef = {
@@ -272,6 +279,15 @@ _items += [
                 _gate("ingressGate", ["Observe"], "networking.k8s.io/v1", "Ingress", "blog-ghost-3e6b06a0b502")
                 _usage("usageReleaseByServiceGate", "Service", "blog-ghost-3e6b06a0b502", "blog-ghost-1a2b3c4d5e6f")
                 _usage("usageReleaseByIngressGate", "Ingress", "blog-ghost-3e6b06a0b502", "blog-ghost-6f5e4d3c2b1a")
+                {
+                    apiVersion = "helm.m.crossplane.io/v1beta1"
+                    kind = "Release"
+                    metadata.annotations = {"crossplane.io/composition-resource-name" = "helmRelease"}
+                    spec.forProvider.values.service = {
+                        type = "ClusterIP"
+                        annotations = {"example.com/a" = "b"}
+                    }
+                }
             ]
             compositionPath: "apis/apps/composition.yaml"
             xrdPath: "apis/apps/definition.yaml"
