@@ -100,7 +100,7 @@ _items = [
                         name = "configuration-aws-eks"
                     }
                     spec = {
-                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.0.0"
+                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.3.0"
                     }
                 }
                 {
@@ -110,7 +110,7 @@ _items = [
                         name = "configuration-aws-network"
                     }
                     spec = {
-                        package = "xpkg.upbound.io/upbound/configuration-aws-network:v2.0.0"
+                        package = "xpkg.upbound.io/upbound/configuration-aws-network:v2.2.0"
                     }
                 }
                 {
@@ -127,7 +127,7 @@ _items = [
                     apiVersion: "pkg.crossplane.io/v1"
                     kind: "Provider"
                     metadata.name: "upbound-provider-family-aws"
-                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.3.0"
+                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.10.0"
                 }
             ]
             extraResources: [
