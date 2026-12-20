@@ -87,20 +87,6 @@ _items = [
                         }
                     }
                 }
-                {
-                    apiVersion = "aws.platform.upbound.io/v1alpha1"
-                    kind = "Network"
-                    metadata = {
-                        name = "configuration-aws-network"
-                        namespace = "default"
-                    }
-                    spec = {
-                        parameters = {
-                            id = "configuration-app"
-                            region = "us-west-2"
-                        }
-                    }
-                }
             ]
             initResources: [
                 {
@@ -172,6 +158,24 @@ _items = [
                                     roleARN = "arn:aws:iam::609897127049:role/solutions-e2e-provider-aws"
                                 }
                             }
+                        }
+                    }
+                }
+                # Not a manifest: up deletes manifests all at once, and the nodes
+                # (public subnets) lose the EC2 API with the network's routes
+                # before the EBS CSI driver detaches and deletes the volume.
+                # The workflow deletes extraResources after everything else.
+                {
+                    apiVersion = "aws.platform.upbound.io/v1alpha1"
+                    kind = "Network"
+                    metadata = {
+                        name = "configuration-aws-network"
+                        namespace = "default"
+                    }
+                    spec = {
+                        parameters = {
+                            id = "configuration-app"
+                            region = "us-west-2"
                         }
                     }
                 }
