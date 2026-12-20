@@ -110,7 +110,7 @@ _items = [
                         name = "configuration-aws-eks"
                     }
                     spec = {
-                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.3.0"
+                        package = "xpkg.upbound.io/upbound/configuration-aws-eks:v2.4.0"
                     }
                 }
                 {
