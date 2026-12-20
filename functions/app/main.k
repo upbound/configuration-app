@@ -179,4 +179,62 @@ _usageItems = [
     }
 ] if "ingressGate" in _ocds and "helmRelease" in _ocds else []
 
-items = _items + _gateItems + _usageItems
+# Volume gate (same opt-in). helm uninstall deletes the chart's PVC, but the CSI
+# driver deletes its volume only after the pod is gone and the volume detached;
+# if the cluster goes first, the volume is left behind. An observe-only Object
+# reads the PV's name from the PVC. Deleting the gate on the PV deletes it and
+# waits until the driver has deleted the volume (reclaimPolicy Delete, honoured
+# on PV deletion since Kubernetes 1.31), so the cluster's ProviderConfig stays
+# in use until then. No Usage on the Release: the PV can't go before helm
+# deletes the PVC. The CSI driver must outlive the gate too (its cluster's
+# composition has to keep it while the ProviderConfig is in use).
+_volumeName = _ocds?["volumeClaim"]?.Resource?.status?.atProvider?.manifest?.spec?.volumeName
+# Kept once created, like the Ingress gate; follows the PVC to a new PV.
+_pvName = _volumeName or _ocds?["volumeGate"]?.Resource?.spec?.forProvider?.manifest?.metadata?.name
+_volumeItems = ([
+    k8sv1alpha1.Object {
+        metadata.annotations = {
+            "krm.kcl.dev/composition-resource-name" = "volumeClaim"
+            # The App is ready once the gate can be composed (the PVC is bound).
+            "krm.kcl.dev/ready" = "True" if _volumeName else "False"
+        }
+        spec = {
+            managementPolicies = ["Observe"]
+            # Sees the binding without waiting for the next poll.
+            watch = True
+            forProvider.manifest = {
+                apiVersion = "v1"
+                kind = "PersistentVolumeClaim"
+                metadata = {
+                    name = _fullname
+                    namespace = _namespace
+                }
+            }
+            providerConfigRef = {
+                kind = "ProviderConfig"
+                name = params.providerConfigName
+            }
+        }
+    }
+] if _fullname and _deletionOrdering else []) + ([
+    k8sv1alpha1.Object {
+        metadata.annotations = {
+            "krm.kcl.dev/composition-resource-name" = "volumeGate"
+            "krm.kcl.dev/ready" = "True"
+        }
+        spec = {
+            managementPolicies = ["Observe", "Delete"] if "*" in _policies or "Delete" in _policies else ["Observe"]
+            forProvider.manifest = {
+                apiVersion = "v1"
+                kind = "PersistentVolume"
+                metadata.name = _pvName
+            }
+            providerConfigRef = {
+                kind = "ProviderConfig"
+                name = params.providerConfigName
+            }
+        }
+    }
+] if _pvName and (_deletionOrdering or "volumeGate" in _ocds) else [])
+
+items = _items + _gateItems + _usageItems + _volumeItems

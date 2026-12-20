@@ -288,4 +288,89 @@ _items += [
         }
     }
 ]
+
+# Volume gate: an observe-only Object reads the PVC's volume; the gate on that
+# PV makes deleting the App wait until the CSI driver has deleted the volume.
+_object = lambda resourceName: str, manifest: {str:any} -> any {
+    {
+        apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+        kind = "Object"
+        metadata = {
+            name = "configuration-app-{}".format(resourceName.lower())
+            namespace = "default"
+            annotations = {"crossplane.io/composition-resource-name" = resourceName}
+        }
+        spec.forProvider.manifest = manifest
+        status.atProvider.manifest = manifest
+    }
+}
+_volumeObject = lambda resourceName: str, policies: [str], manifest: {str:any} -> any {
+    {
+        apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+        kind = "Object"
+        metadata.annotations = {"crossplane.io/composition-resource-name" = resourceName}
+        spec = {
+            managementPolicies = policies
+            forProvider.manifest = manifest
+            providerConfigRef = {
+                kind = "ProviderConfig"
+                name = "uptest"
+            }
+        }
+    }
+}
+_pv = lambda pvName: str -> any {
+    {
+        apiVersion = "v1"
+        kind = "PersistentVolume"
+        metadata.name = pvName
+    }
+}
+
+_items += [
+    metav1alpha1.CompositionTest{
+        metadata.name: "app-volume-gate"
+        spec= _spec | {
+            xr = _xr("configuration-app", {"platform.upbound.io/deletion-ordering" = "enabled"}, ["*"], {})
+            observedResources: [
+                _observedRelease("configuration-app-6bcc0e315135")
+                _object("volumeClaim", {
+                    apiVersion = "v1"
+                    kind = "PersistentVolumeClaim"
+                    metadata = {
+                        name = "configuration-app-6bcc0e315135-ghost"
+                        namespace = "ghost"
+                    }
+                    spec.volumeName = "pvc-0a1b2c3d"
+                })
+            ]
+            assertResources: [
+                _volumeObject("volumeClaim", ["Observe"], {
+                    apiVersion = "v1"
+                    kind = "PersistentVolumeClaim"
+                    metadata = {
+                        name = "configuration-app-6bcc0e315135-ghost"
+                        namespace = "ghost"
+                    }
+                })
+                _volumeObject("volumeGate", ["Observe", "Delete"], _pv("pvc-0a1b2c3d"))
+            ]
+        }
+    }
+    # The gate stays without the label (dropping it would delete the PV) and is
+    # observe-only for an XR that may not delete.
+    metav1alpha1.CompositionTest{
+        metadata.name: "app-volume-gate-kept"
+        spec= _spec | {
+            xr = _xr("configuration-app", {}, ["Create", "Observe", "Update", "LateInitialize"], {})
+            observedResources: [
+                _observedRelease("configuration-app-6bcc0e315135")
+                _object("volumeGate", _pv("pvc-0a1b2c3d"))
+            ]
+            assertResources: [
+                _volumeObject("volumeGate", ["Observe"], _pv("pvc-0a1b2c3d"))
+            ]
+        }
+    }
+]
 items= _items
