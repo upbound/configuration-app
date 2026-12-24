@@ -127,7 +127,7 @@ _items = [
                     apiVersion: "pkg.crossplane.io/v1"
                     kind: "Provider"
                     metadata.name: "upbound-provider-aws-rds"
-                    spec.package: "xpkg.upbound.io/upbound/provider-aws-rds:v2.10.0"
+                    spec.package: "xpkg.upbound.io/upbound/provider-aws-rds:v2.11.0"
                 }
                 {
                     apiVersion: "pkg.crossplane.io/v1"
@@ -139,7 +139,7 @@ _items = [
                     apiVersion: "pkg.crossplane.io/v1"
                     kind: "Provider"
                     metadata.name: "upbound-provider-family-aws"
-                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.10.0"
+                    spec.package: "xpkg.upbound.io/upbound/provider-family-aws:v2.11.0"
                 }
             ]
             extraResources: [
